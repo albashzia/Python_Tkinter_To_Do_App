@@ -28,3 +28,6 @@ dist/
 
 # VS Code (if ever used)
 .vscode/
+# Local tasks and temporary saves
+tasks.txt
+tasks.txt.*

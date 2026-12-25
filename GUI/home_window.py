@@ -1,74 +1,66 @@
-from tkinter import *
-from tkinter.font import BOLD
-
-from Code import to_do_app_code
-
-def add_to_list():
-    text = text_field.get("1.0",END).strip()
-    if text and text not in tasks:
-        to_do_app_code.tasks.append(text)
-        list_box.delete(0, END)
-        for task in tasks:
-            list_box.insert(END,task)
-        text_field.delete("1.0", END)
-        list_box.update()
-
-tasks = to_do_app_code.tasks
-
-window = Tk()
-
-window.title("To Do App")
-window.geometry("350x500")
-
-menu_bar = Menu(window)
-window.config(menu=menu_bar)
-
-file_menu = Menu(menu_bar)
-menu_bar.add_cascade(label="File",menu=file_menu)
-file_menu.add_command(label="Save")
-file_menu.add_command(label="Load")
-file_menu.add_command(label="Exit")
-
-help_menu = Menu(menu_bar)
-menu_bar.add_cascade(label="Help",menu=help_menu)
-help_menu.add_command(label="User Guide")
+import tkinter as tk
+from tkinter import messagebox, simpledialog, ttk
 
 
-title_label = Label(window,
-                    text="To-Do App",
-                    font=("Ink Free",20,BOLD),
-                    fg="black",
-                    bg="white"
-)
-title_label.place(x=105,y=10)
+class TaskApp:
+    def __init__(self, root, manager):
+        self.root = root
+        self.manager = manager
+        root.title("My Tasks | To-Do App")
+        root.geometry("720x520")
+        root.minsize(580, 380)
 
-text_field = Text(window,
-            bg="white",
-            font=('Ink Free',12,BOLD),
-            height=1,
-            width=25,
-            )
-text_field.place(x=15,y=100)
+        panel = ttk.Frame(root, padding=20)
+        panel.pack(fill="both", expand=True)
+        panel.columnconfigure(0, weight=1)
+        panel.rowconfigure(3, weight=1)
+        ttk.Label(panel, text="My tasks", font="TkHeadingFont").grid(row=0, sticky="w")
 
-add_button = Button(window,
-                    text="Add",
-                    font=("Ink Free",12,BOLD),
-                    fg="white",
-                    bg="light green",
-                    height=1,
-                    width=6,
-                    activeforeground="white",
-                    activebackground="light green",
-                    command=add_to_list)
-add_button.place(x=275,y=95)
+        entry_row = ttk.Frame(panel)
+        entry_row.grid(row=1, sticky="ew", pady=12)
+        self.entry = ttk.Entry(entry_row)
+        self.entry.pack(side="left", fill="x", expand=True, padx=(0, 10))
+        self.entry.bind("<Return>", self.add_to_list)
+        self.entry.focus_set()
+        ttk.Button(entry_row, text="Add Task", command=self.add_to_list).pack()
 
-list_box = Listbox(window,
-                  bg='#F7FFDE',
-                  font=('Ink Free',14),
-                  height=14,
-                  width = 28,
-                  selectmode=MULTIPLE
-)
-list_box.place(x = 15, y = 140)
+        self.list_box = ttk.Treeview(panel, columns=("task", "status"),
+                                     show="headings", selectmode="browse")
+        self.list_box.heading("task", text="Task", anchor="w")
+        self.list_box.heading("status", text="Status", anchor="w")
+        self.list_box.column("status", width=125, stretch=False)
+        self.list_box.grid(row=3, column=0, sticky="nsew")
+        scroll = ttk.Scrollbar(panel, command=self.list_box.yview)
+        scroll.grid(row=3, column=1, sticky="ns")
+        self.list_box.configure(yscrollcommand=scroll.set)
 
-window.mainloop()
+        self.actions = ttk.Frame(panel)
+        self.actions.grid(row=4, sticky="ew", pady=12)
+        self.message = ttk.Label(panel)
+        self.message.grid(row=5, sticky="w")
+        self.refresh()
+
+    def refresh(self):
+        self.list_box.delete(*self.list_box.get_children())
+        for index, task in self.manager.filtered("All"):
+            status = "Completed" if task.completed else "Pending"
+            self.list_box.insert("", "end", iid=str(index),
+                                 values=(task.description, status), tags=(status,))
+
+    def change(self, message, operation, *args):
+        try:
+            operation(*args)
+        except ValueError as error:
+            messagebox.showwarning("Check task", str(error))
+            return False
+        except OSError as error:
+            messagebox.showerror("Could not save tasks", str(error))
+            return False
+        self.refresh()
+        self.message.configure(text=message)
+        return True
+
+    def add_to_list(self, event=None):
+        if self.change("Task added.", self.manager.add, self.entry.get()):
+            self.entry.delete(0, "end")
+            self.list_box.yview_moveto(1)

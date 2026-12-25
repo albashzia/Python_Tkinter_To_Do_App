@@ -24,6 +24,15 @@ class TaskApp:
         self.entry.focus_set()
         ttk.Button(entry_row, text="Add Task", command=self.add_to_list).pack()
 
+        filters = ttk.Frame(panel)
+        filters.grid(row=2, sticky="ew", pady=(0, 10))
+        self.choice = tk.StringVar(value="All")
+        for choice in ("All", "Pending", "Completed"):
+            ttk.Radiobutton(filters, text=choice, value=choice, variable=self.choice,
+                            command=self.refresh).pack(side="left", padx=(0, 14))
+        self.stats = ttk.Label(panel)
+        self.stats.grid(row=0, sticky="e")
+
         self.list_box = ttk.Treeview(panel, columns=("task", "status"),
                                      show="headings", selectmode="browse")
         self.list_box.heading("task", text="Task", anchor="w")
@@ -47,7 +56,10 @@ class TaskApp:
 
     def refresh(self):
         self.list_box.delete(*self.list_box.get_children())
-        for index, task in self.manager.filtered("All"):
+        self.message.configure(text="")
+        total, pending, completed = self.manager.counts()
+        self.stats.configure(text=f"Total {total}     Pending {pending}     Completed {completed}")
+        for index, task in self.manager.filtered(self.choice.get()):
             status = "Completed" if task.completed else "Pending"
             self.list_box.insert("", "end", iid=str(index),
                                  values=(task.description, status), tags=(status,))
@@ -68,6 +80,10 @@ class TaskApp:
     def add_to_list(self, event=None):
         if self.change("Task added.", self.manager.add, self.entry.get()):
             self.entry.delete(0, "end")
+            if self.choice.get() == "Completed":
+                self.choice.set("Pending")
+                self.refresh()
+                self.message.configure(text="Task added.")
             self.list_box.yview_moveto(1)
 
     def selected(self):

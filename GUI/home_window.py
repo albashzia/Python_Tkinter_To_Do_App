@@ -36,6 +36,11 @@ class TaskApp:
 
         self.actions = ttk.Frame(panel)
         self.actions.grid(row=4, sticky="ew", pady=12)
+        for label, command in (("Edit Task", self.edit), ("Delete Task", self.delete)):
+            ttk.Button(self.actions, text=label, command=command).pack(side="left", padx=(0, 8))
+        self.toggle_button = ttk.Button(self.actions, text="Mark Completed", command=self.toggle)
+        self.toggle_button.pack(side="right")
+        self.list_box.bind("<<TreeviewSelect>>", self.update_button)
         self.message = ttk.Label(panel)
         self.message.grid(row=5, sticky="w")
         self.refresh()
@@ -64,3 +69,34 @@ class TaskApp:
         if self.change("Task added.", self.manager.add, self.entry.get()):
             self.entry.delete(0, "end")
             self.list_box.yview_moveto(1)
+
+    def selected(self):
+        selection = self.list_box.selection()
+        if not selection:
+            messagebox.showwarning("No task selected", "Select a task first.")
+            return None
+        return int(selection[0])
+
+    def edit(self):
+        index = self.selected()
+        if index is not None:
+            text = simpledialog.askstring("Edit Task", "Task description",
+                                          initialvalue=self.manager.tasks[index].description,
+                                          parent=self.root)
+            if text is not None:
+                self.change("Task updated.", self.manager.edit, index, text)
+
+    def delete(self):
+        index = self.selected()
+        if index is not None and messagebox.askyesno("Delete Task", "Delete the selected task?"):
+            self.change("Task deleted.", self.manager.delete, index)
+
+    def update_button(self, event):
+        selection = self.list_box.selection()
+        completed = selection and self.manager.tasks[int(selection[0])].completed
+        self.toggle_button.configure(text="Mark Pending" if completed else "Mark Completed")
+
+    def toggle(self):
+        index = self.selected()
+        if index is not None:
+            self.change("Status updated.", self.manager.toggle, index)
